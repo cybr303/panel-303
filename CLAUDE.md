@@ -15,9 +15,9 @@ Un único usuario: **303**. Uso personal y privado, sobre todo desde el móvil y
 ## Secciones (aprobadas)
 **PC (≥1024px), una sola pantalla con barra lateral** (Dashboard, Vision, Life areas, Habits, Learning, Goals saltan a cada bloque; **Archive** abre la vista de archivo):
 1. **Cabecera:** saludo, fecha, tiempo en Madrid, % del año.
-2. **Vision:** collage de 8 fotos del Vision Board que **cambia cada día** (fijo durante el día). Encima, dos cifras: **% ahorrado para la casa** (objetivo «Save 18.000€ for the house», `Current`/`Target`) y **objetivos del año cumplidos**. Sin texto. Botón «Edit photos»: gestor de fotos (subir desde el PC o el móvil, que se redimensionan a 1600px antes de enviarse; cambiar nombre, área, Focus, «In collage» y «Visible»).
+2. **Vision (hero inmersivo):** ocupa casi toda la primera pantalla (≈74% de alto). Collage de 8 fotos del Vision Board que **cambia cada día** (fijo durante el día): una grande a la izquierda y siete alrededor, con un zoom lento tipo cine (se desactiva con «reducir movimiento»). El saludo, la fecha y los chips van **encima de las fotos**, abajo a la izquierda. En el móvil: una foto grande con el saludo y el resto en una tira deslizable debajo. Encima, dos cifras: **% ahorrado para la casa** (objetivo «Save 18.000€ for the house», `Current`/`Target`) y **objetivos del año cumplidos**. Sin texto. Botón «Edit photos»: gestor de fotos (subir desde el PC o el móvil, que se redimensionan a 1600px antes de enviarse; cambiar nombre, área, Focus, «In collage» y «Visible»).
 3. **Today** (tarjeta azul marino): reloj, hábitos de hoy, mejor racha actual, % del mes y exámenes en 7 días. **Top 3** (tachar y añadir). **Agenda** (desde Notion).
-4. **Life areas:** Health & Gym · Career & Code · Money & Home · Apolo · Travel · Personal Growth. Cada una con una portada del Vision Board que **también rota cada día** entre las fotos de su área, y el progreso medio de sus objetivos (propiedad `Area` de Goals).
+4. **Life areas:** Health & Gym · Career & Code · Money & Home · Apolo · Travel · Personal Growth, como **pósters** (foto a sangre, texto en blanco encima). Cada una con una portada del Vision Board que **también rota cada día** entre las fotos de su área, y el progreso medio de sus objetivos (propiedad `Area` de Goals).
 5. **Habits:** icono y color propio (gama azul), casillas L–D (hoy y días anteriores de la semana), racha y récord; mapa de 20 semanas (día perfecto = azul cielo `#87ceff`); % del mes, días perfectos y mejor día.
 6. **Learning roadmap** (tarjeta azul marino): línea de tiempo desde la base Learning. «+ Add» y tocar un paso abre el editor (nombre, estado, tipo, fechas, enlace, posición, notas).
 7. **Goals:** objetivos del año con progreso e hitos. **Se crean y editan desde el panel** (panel lateral en PC, hoja inferior en el móvil): nombre, área, seguimiento (Number = `Current`/`Target`, Milestones, Habit, Status only), fecha, estado y notas; hitos (añadir, renombrar, marcar, quitar); archivar y recuperar. Cada tarjeta de área tiene «+ Add goal» con el área ya elegida. Abajo, «Close 2026»: cierra el año, deja elegir uno a uno qué objetivos sin terminar pasan al año siguiente (se copian con sus hitos abiertos; en el año cerrado quedan como «Not finished») y activa el nuevo año.
@@ -104,7 +104,7 @@ La agenda del día se lee de Notion, que es la fuente principal de todo. La auto
 
 - **Tipografía:** DM Sans (títulos y cifras grandes), Inter (texto), JetBrains Mono (horas, fechas, ratios). Cifras con `tabular-nums`.
 - **Superficies:** cristal con sombra azul suave; radio 20px en tarjetas, 16px en fotos, 10px en botones. Progreso en anillos (una cifra grande) y barras (listas).
-- **Fotos:** las aporta 303 en el Vision Board; tonos fríos/azules y minimalistas encajan mejor.
+- **Fotos:** protagonistas. Las aporta 303 en el Vision Board; tonos fríos/azules y minimalistas encajan mejor. Sobre foto, el texto va en blanco con un degradado oscuro (`rgba(5,12,28,…)`) y los chips en cristal oscuro.
 - **Navegación:** barra lateral en PC; barra inferior con 3 pestañas en el móvil, con *safe areas* del iPhone.
 
 ## Comandos
@@ -142,3 +142,4 @@ La agenda del día se lee de Notion, que es la fuente principal de todo. La auto
 - [ ] 303 rellena la base Learning
 - [x] Editores de objetivos, Learning y fotos publicados
 - [x] Archivo y cierre de año publicados
+- [ ] Publicar el hero inmersivo y las áreas en póster (rama `visual-hero`)

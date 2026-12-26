@@ -201,7 +201,7 @@ function render() {
   const d = state.data;
   const wide = WIDE.matches;
   const date = new Date();
-  const head = `<header class="top">
+  const head = `<header class="top" id="top">
       <div><div class="eyebrow">${date.toLocaleDateString("en-GB", { weekday: "long" })} · ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</div>
         <h1>${greeting()}, <em>303</em></h1></div>
       <div class="top-r">
@@ -210,12 +210,16 @@ function render() {
         <button class="icon-btn ${state.loading ? "spin" : ""}" data-act="refresh" aria-label="Refresh">${svg(I.refresh, 1.8)}</button>
       </div>
     </header>`;
+  // On the dashboard (and the phone's Today tab) the greeting sits on top of the vision photos.
+  const heroOn = !!d && state.view === "dashboard" && (wide || state.tab === "today") && !!(d.vision?.ok && d.vision.data.collage.length);
+  heroHead = heroOn ? head : "";
   const body = !d
     ? `<section class="glass pad"><div class="empty">${state.loading ? "Loading your day…" : "No data yet. Tap refresh to load it."}</div></section>`
     : state.view === "archive" ? archiveView() : wide ? dashboard(d) : view(d);
+  const top = heroOn ? "" : head;
   app.innerHTML = wide
-    ? `<div class="shell">${sidebar(d)}<main class="main">${head}${body}</main></div>`
-    : `<div class="phone">${head}${body}</div>
+    ? `<div class="shell">${sidebar(d)}<main class="main">${top}${body}</main></div>`
+    : `<div class="phone">${top}${body}</div>
        <nav class="tabs" aria-label="Sections"><div class="in" role="tablist">
          ${TABS.map((t) => `<button role="tab" data-tab="${t}" aria-selected="${state.tab === t}">${svg(I[t === "today" ? "sun" : t === "habits" ? "flame" : "life"])}${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}
        </div></nav>`;
@@ -255,6 +259,11 @@ function ring(p: number, label: string) {
   return `<div class="ring" style="--p:${Math.round(p * 100)}" data-v="${esc(label)}"></div>`;
 }
 
+let heroHead = "";
+
+/** Grid placement of the 8 hero photos: one large on the left, seven around it. */
+const HERO_AREAS = ["1 / 1 / 4 / 3", "1 / 3 / 3 / 4", "3 / 3 / 4 / 4", "1 / 4 / 2 / 5", "2 / 4 / 4 / 5", "1 / 5 / 2 / 6", "2 / 5 / 3 / 6", "3 / 5 / 4 / 6"];
+
 function visionSection(d: Summary) {
   const v = d.vision;
   if (v && !v.ok) return errorCard("Vision", v.error);
@@ -267,12 +276,15 @@ function visionSection(d: Summary) {
   if (!photos.length) {
     return `<section class="glass vision empty-vision" id="vision"><div class="vision-empty"><b>Your vision board is empty</b><span>Add photos of the life you are building. A new set shows every day.</span><button type="button" class="btn small" data-act="photos">Add photos</button></div>${stats}</section>`;
   }
-  const n = photos.length;
-  return `<section class="glass vision n${Math.min(n, 8)}" id="vision" aria-label="Vision board">
+  const n = Math.min(photos.length, 8);
+  const tile = (p: Photo, i: number) => `<div class="tile" style="${n === 8 ? `grid-area:${HERO_AREAS[i]}` : ""}"><div ${photoAttrs(p, p.name)} data-i="${i}"></div></div>`;
+  return `<section class="hero n${n}" id="vision" aria-label="Vision board">
+    <div class="hero-grid">${photos.slice(0, 8).map(tile).join("")}</div>
+    <div class="hero-shade" aria-hidden="true"></div>
     <button type="button" class="vision-edit" data-act="photos">Edit photos</button>
-    ${photos.map((p, i) => `<div ${photoAttrs(p, p.name)} data-i="${i}"></div>`).join("")}
-    ${stats}
-  </section>`;
+    <div class="hero-content">${heroHead}${stats}</div>
+  </section>
+  ${photos.length > 1 ? `<div class="strip" aria-label="More of your vision board">${photos.slice(1).map((p) => `<div ${photoAttrs(p, p.name)}></div>`).join("")}</div>` : ""}`;
 }
 
 function todayCard(d: Summary) {
@@ -331,7 +343,7 @@ function areasSection(d: Summary) {
     const vals = gs.map(goalValue).filter((v): v is number => v !== null);
     const avg = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
     const sub = gs.length ? `${esc(gs[0].name)} · ${esc(goalDetail(gs[0]))}${gs.length > 1 ? ` · +${gs.length - 1}` : ""}` : "No goals yet";
-    return `<div class="glass area"><div ${photoAttrs(covers[a])}></div><div class="area-b">
+    return `<div class="area poster"><div ${photoAttrs(covers[a])}></div><div class="poster-shade" aria-hidden="true"></div><div class="area-b">
       <div class="area-t"><b>${esc(a)}</b><span class="num">${avg === null ? "–" : pct(avg)}</span></div>
       <div class="bar"><i style="width:${avg === null ? 0 : pct(avg)}"></i></div><small>${sub}</small>
       <button type="button" class="link-btn" data-act="goal-new" data-area="${esc(a)}">+ Add goal</button></div></div>`;
