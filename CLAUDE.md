@@ -142,4 +142,4 @@ La agenda del día se lee de Notion, que es la fuente principal de todo. La auto
 - [ ] 303 rellena la base Learning
 - [x] Editores de objetivos, Learning y fotos publicados
 - [x] Archivo y cierre de año publicados
-- [ ] Publicar el hero inmersivo y las áreas en póster (rama `visual-hero`)
+- [x] Hero inmersivo y áreas en póster publicados
