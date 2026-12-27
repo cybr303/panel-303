@@ -13,7 +13,7 @@ Un único usuario: **303**. Uso personal y privado, sobre todo desde el móvil y
 - Conversación con el cliente en español. **Interfaz de la app en inglés.**
 
 ## Secciones (aprobadas)
-**PC (≥1024px), una sola pantalla con barra lateral** (Dashboard, Vision, Life areas, Habits, Learning, Goals saltan a cada bloque; **Vision 2027** y **Archive** abren sus vistas):
+**PC (≥1024px), una sola pantalla con barra lateral** (Dashboard vuelve arriba; **Vision 2027** y **Archive** abren sus vistas; el resto se encuentra haciendo scroll):
 1. **Cabecera:** saludo, fecha, tiempo en Madrid, % del año.
 2. **Vision (hero inmersivo):** ocupa casi toda la primera pantalla (≈86% de alto). Collage de 8 fotos del Vision Board que **cambia cada día** (fijo durante el día): una grande a la izquierda y siete alrededor, con un zoom lento tipo cine (se desactiva con «reducir movimiento»). El saludo, la fecha y los chips van **encima de las fotos**, abajo a la izquierda. En el móvil: una foto grande con el saludo y el resto en una tira deslizable debajo. Encima, dos cifras: **% ahorrado para la casa** (objetivo «Save 18.000€ for the house», `Current`/`Target`) y **objetivos del año cumplidos**. Sin texto. Botón «Edit photos»: gestor de fotos (subir desde el PC o el móvil, que se redimensionan a 1600px antes de enviarse; cambiar nombre, área, Focus, «In collage» y «Visible»).
 3. **Today** (tarjeta azul marino): reloj, hábitos de hoy, mejor racha actual, % del mes y exámenes en 7 días. **Top 3** (tachar y añadir). **Agenda** (desde Notion).
@@ -66,7 +66,7 @@ iPhone (PWA en GitHub Pages)  ──PIN──▶  Cloudflare Worker  ──▶  
   - **Habit:** semanas consecutivas que cumplen el objetivo, frente a `Target`.
   - **Milestones:** hijos con estado Done / total.
   - **Manual:** con `Target` y `Current`, `Current / Target` (303 actualiza `Current` a mano); si no, su propio `Status`.
-- «Save 18.000€ for the house» (`Money & Home`, Manual, Target 18000) alimenta la cifra de la zona Vision y la barra lateral. «Save up 5.000€» es `Manual`.
+- «Save 18.000€ for the house» (`Money & Home`, Manual, Target 18000) está **archivado** (no sale en la lista de objetivos ni cuenta en «goals done»), pero sigue alimentando la cifra de la zona Vision y la barra lateral. Tocar esa cifra abre su editor para cambiar `Current`. «Save up 5.000€» es `Manual`.
 
 ### Notion · Vision Board (creada para este proyecto)
 - Data source: `collection://c78b26d1-8a4e-43f0-b64f-4f475c474a4f`, dentro de «˗ˏˋ life ´ˎ˗».

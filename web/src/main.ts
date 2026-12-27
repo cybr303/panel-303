@@ -183,10 +183,10 @@ function weatherText(c: number) {
 }
 
 // ---------- derived values ----------
-/** The house savings goal: a manual Money & Home goal with a target and a current amount. */
+/** The house savings goal: a manual Money & Home goal with a target and a current amount. Archived still counts: it can live outside the goals list. */
 function houseGoal(d: Summary): Goal | null {
   if (!d.goals.ok) return null;
-  const all = d.goals.data.filter((g) => g.status !== "Archived" && g.area === "Money & Home" && g.target && g.current !== null);
+  const all = d.goals.data.filter((g) => g.area === "Money & Home" && g.target && g.current !== null);
   return all.find((g) => /house|casa/i.test(g.name)) ?? all[0] ?? null;
 }
 function goalsDone(d: Summary) {
@@ -240,14 +240,14 @@ function render() {
 }
 
 function sidebar(d: Summary | null) {
-  const links: [string, keyof typeof I, string][] = [["top", "grid", "Dashboard"], ["vision", "eye", "Vision"], ["areas", "life", "Life areas"], ["habits", "flame", "Habits"], ["learning", "code", "Learning"], ["goals", "target", "Goals"]];
+  const links: [string, keyof typeof I, string][] = [["top", "grid", "Dashboard"]];
   const h = d ? houseGoal(d) : null;
   return `<aside class="glass side" aria-label="Sections">
     <div class="logo"><span>303</span>Life</div>
     <nav class="nav">${links.map(([id, ic, label], i) => `<a href="#${id}" data-jump="${id}"${i === 0 && state.view === "dashboard" ? ' aria-current="page"' : ""}>${svg(I[ic])}${label}</a>`).join("")}
       <a href="#vision-2027" data-view="board"${state.view === "board" ? ' aria-current="page"' : ""}>${svg(I.star)}Vision ${BOARD}</a>
       <a href="#archive" data-view="archive"${state.view === "archive" ? ' aria-current="page"' : ""}>${svg(I.box)}Archive</a></nav>
-    ${h ? `<div class="side-foot"><b>${esc(h.name)}</b><span class="num">${eur(h.current ?? 0)} saved · ${pct(h.progress ?? 0)}</span><div class="bar"><i style="width:${pct(h.progress ?? 0)}"></i></div></div>` : ""}
+    ${h ? `<button type="button" class="side-foot" data-edit-goal="${h.id}" title="Update the amount"><b>${esc(h.name)}</b><span class="num">${eur(h.current ?? 0)} saved · ${pct(h.progress ?? 0)}</span><div class="bar"><i style="width:${pct(h.progress ?? 0)}"></i></div></button>` : ""}
   </aside>`;
 }
 
@@ -284,7 +284,7 @@ function visionSection(d: Summary) {
   const photos = v?.ok ? v.data.collage : [];
   const h = houseGoal(d), g = goalsDone(d);
   const stats = `<div class="vision-stats">
-      ${h ? `<div class="vstat">${ring(h.progress ?? 0, pct(h.progress ?? 0))}<div><b class="num">${eur(h.current ?? 0)}</b><span>of ${eur(h.target!)} for the house</span></div></div>` : ""}
+      ${h ? `<button type="button" class="vstat" data-edit-goal="${h.id}" title="Update the amount">${ring(h.progress ?? 0, pct(h.progress ?? 0))}<div><b class="num">${eur(h.current ?? 0)}</b><span>of ${eur(h.target!)} for the house</span></div></button>` : ""}
       ${g && g.total ? `<div class="vstat">${ring(g.done / g.total, `${g.done}/${g.total}`)}<div><b class="num">${g.done} of ${g.total}</b><span>${goalsYear(d)} goals done</span></div></div>` : ""}
     </div>`;
   if (!photos.length) {
@@ -496,7 +496,7 @@ function openEditor(goal: Goal | null, presetArea = "") {
         <div class="add"><input id="ms-new" placeholder="Add a milestone" maxlength="200" aria-label="New milestone"><button type="button" class="btn ghost" data-act="ms-add">Add</button></div></div>
       <div class="two">
         <label class="fld"><span>Due</span><input id="g-due" name="due" type="date" value="${g?.due?.slice(0, 10) ?? ""}"></label>
-        <label class="fld"><span>Status</span><select id="g-status" name="status">${["Not started", "In progress", "Done"].map((st) => opt(st, st, (g?.status ?? "In progress") === st)).join("")}</select></label></div>
+        <label class="fld"><span>Status</span><select id="g-status" name="status">${["Not started", "In progress", "Done", ...(g?.status === "Archived" ? ["Archived"] : [])].map((st) => opt(st, st, (g?.status ?? "In progress") === st)).join("")}</select></label></div>
       <label class="fld"><span>Notes</span><textarea id="g-notes" name="notes" rows="3" maxlength="2000">${esc(g?.notes ?? "")}</textarea></label>
       <div class="err" id="g-err" hidden></div>
     </form>
