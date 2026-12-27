@@ -27,6 +27,17 @@ describe("habit history", () => {
     expect(gym.year).toMatchObject({ done: 3, possible: 46 });
     expect(h.habits[1].months[0].best).toBe(3);
   });
+  it("measures each rate against the weekly target, capped at 100%", () => {
+    const days = Array.from({ length: 28 }, (_, i) => `2026-02-${String(i + 1).padStart(2, "0")}`);
+    const gym4 = new Set(days.filter((_, i) => i % 7 < 4)); // 4 days every week
+    const r = habitHistory("2026", "2026-12-31", habits, new Map([["Gym", gym4], ["Code", new Set(days)]]));
+    expect(r.habits[0].months[1].rate).toBeCloseTo(1);
+    expect(r.habits[1].months[1].rate).toBeCloseTo(1);
+    const half = habitHistory("2026", "2026-12-31", habits, new Map([["Gym", new Set(days.filter((_, i) => i % 7 < 2))]]));
+    expect(half.habits[0].months[1].rate).toBeCloseTo(0.5);
+    const over = habitHistory("2026", "2026-12-31", habits, new Map([["Gym", new Set(days)]]));
+    expect(over.habits[0].months[1].rate).toBe(1);
+  });
   it("handles leap years", () => {
     expect(habitHistory("2028", "2029-01-01", habits, new Map()).days).toHaveLength(366);
   });

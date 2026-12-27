@@ -3,6 +3,10 @@ import { addDays } from "./dates";
 import type { HabitDef } from "./config";
 import { computeStreak } from "./streaks";
 
+/**
+ * `rate` is measured against the habit's weekly target: a 4×/week habit done 4 days every week is 1 (100%).
+ * Capped at 1, so doing more than the target never shows above 100%.
+ */
 export interface PeriodResult { done: number; possible: number; rate: number | null; best: number }
 export interface HabitYear { prop: string; label: string; target: number; year: PeriodResult; months: PeriodResult[] }
 export interface HistoryYear {
@@ -22,7 +26,7 @@ function period(checked: Set<string>, target: number, from: string, to: string, 
   const end = to < today ? to : today;
   let done = 0, possible = 0;
   for (let d = from; d <= end; d = addDays(d, 1)) { possible++; if (checked.has(d)) done++; }
-  return { done, possible, rate: possible ? done / possible : null, best: computeStreak(checked, target, from, end).best };
+  return { done, possible, rate: possible ? Math.min(1, done / ((possible * target) / 7)) : null, best: computeStreak(checked, target, from, end).best };
 }
 
 /** `checked` maps each habit's property to the dates it was ticked. */

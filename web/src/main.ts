@@ -107,7 +107,7 @@ const LOOK: Record<string, { c: string; i: keyof typeof I }> = {
 const look = (h: Habit) => LOOK[h.prop] ?? { c: "#2f6fe4", i: "check" as const };
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const HEAT = ["#dbe6f5", "#a9c6f2", "#5b9dff", "#2f6fe4", "#12264a"]; // last one = perfect day (deep navy)
+const HEAT = ["#dbe6f5", "#a9c6f2", "#5b9dff", "#2f6fe4", "#34486b"]; // last one = perfect day (muted navy)
 
 // ---------- photos (fetched through the Worker, only after the PIN) ----------
 const photoUrls = new Map<string, string>(); // key: id@version → blob URL
@@ -819,6 +819,11 @@ function loadHistory(year: number) {
 }
 
 const rateTxt = (r: { rate: number | null }) => (r.rate === null ? "–" : pct(r.rate));
+/** Mean of the habits' target-based rates for one period; null when nothing has happened yet. */
+function meanRate(rates: (number | null)[]) {
+  const v = rates.filter((x): x is number => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
 
 function habitArchive() {
   const { mode, year, month } = state.hist;
@@ -839,7 +844,7 @@ function habitArchive() {
 function monthTable(h: HistoryYear, m: number) {
   const prefix = `${h.year}-${String(m + 1).padStart(2, "0")}`;
   const days = h.days.filter((d) => d.date.startsWith(prefix));
-  const tot = h.habits.reduce((a, x) => ({ done: a.done + x.months[m].done, possible: a.possible + x.months[m].possible }), { done: 0, possible: 0 });
+  const monthMean = meanRate(h.habits.map((x) => x.months[m].rate));
   const wd = (d: string) => (new Date(d + "T12:00:00").getDay() + 6) % 7;
   const head = `<tr><th></th>${days.map((d) => `<th class="${wd(d.date) >= 5 ? "we" : ""}">${Number(d.date.slice(8))}</th>`).join("")}<th>%</th><th>Best</th></tr>`;
   const rows = h.habits.map((x, i) => {
@@ -849,11 +854,12 @@ function monthTable(h: HistoryYear, m: number) {
       <td class="num">${rateTxt(x.months[m])}</td><td class="num">${x.months[m].best}</td></tr>`;
   }).join("");
   return `<div class="hist-sum">
-      <div class="stat"><span>Done this month</span><b class="num">${tot.possible ? pct(tot.done / tot.possible) : "–"}</b></div>
+      <div class="stat"><span>Done this month</span><b class="num">${monthMean === null ? "–" : pct(monthMean)}</b></div>
       <div class="stat"><span>Perfect days</span><b class="num">${h.monthPerfect[m]}</b></div>
       <div class="stat"><span>Best habit</span><b>${(() => { const b = [...h.habits].filter((x) => x.months[m].rate !== null).sort((a, c) => (c.months[m].rate ?? 0) - (a.months[m].rate ?? 0))[0]; return b ? esc(b.label) : "–"; })()}</b></div>
     </div>
-    <div class="table-scroll"><table class="mtable">${head}${rows}</table></div>`;
+    <div class="table-scroll"><table class="mtable">${head}${rows}</table></div>
+    <p class="hint">% = how much of each habit's weekly target was reached. Best = longest streak of the month.</p>`;
 }
 
 function yearView(h: HistoryYear) {
@@ -862,22 +868,23 @@ function yearView(h: HistoryYear) {
   const lead = (new Date(first + "T12:00:00").getDay() + 6) % 7;
   const level = (b: string | null) => (b === null ? -1 : (() => { const k = [...b].filter((c) => c === "1").length; return k === 0 ? 0 : k >= n ? 4 : Math.min(3, 1 + Math.floor((k / n) * 3)); })());
   const cells = Array(lead).fill(`<i style="background:transparent"></i>`).concat(h.days.map((d) => { const l = level(d.done); return `<i style="background:${l < 0 ? "transparent" : HEAT[l]}" title="${d.date}"></i>`; })).join("");
-  const tot = h.habits.reduce((a, x) => ({ done: a.done + x.year.done, possible: a.possible + x.year.possible }), { done: 0, possible: 0 });
+  const yearMean = meanRate(h.habits.map((x) => x.year.rate));
   const tint = (r: number | null, c: string) => (r === null ? "" : `style="background:color-mix(in srgb, ${c} ${Math.round(12 + r * 70)}%, #fff);color:${r > 0.55 ? "#fff" : "inherit"}"`);
   const rows = h.habits.map((x) => {
     const lk = LOOK[x.prop] ?? { c: "#2f6fe4", i: "check" as const };
     return `<tr style="--c:${lk.c}"><th class="hn"><span class="ico">${svg(I[lk.i])}</span>${esc(x.label)}</th>
-      ${x.months.map((mo) => `<td class="num cell" ${tint(mo.rate, lk.c)}>${mo.rate === null ? "" : Math.round(mo.rate * 100)}</td>`).join("")}
+      ${x.months.map((mo) => `<td class="num cell" ${tint(mo.rate, lk.c)}>${mo.rate === null ? "" : `${Math.round(mo.rate * 100)}%`}</td>`).join("")}
       <td class="num"><b>${rateTxt(x.year)}</b></td><td class="num">${x.year.best}</td></tr>`;
   }).join("");
   return `<div class="hist-sum">
-      <div class="stat"><span>Done in ${h.year}</span><b class="num">${tot.possible ? pct(tot.done / tot.possible) : "–"}</b></div>
+      <div class="stat"><span>Done in ${h.year}</span><b class="num">${yearMean === null ? "–" : pct(yearMean)}</b></div>
       <div class="stat"><span>Perfect days</span><b class="num">${h.perfectDays}</b></div>
-      <div class="stat"><span>Best month</span><b>${(() => { let bi = -1, bv = -1; for (let m = 0; m < 12; m++) { const d = h.habits.reduce((a, x) => a + x.months[m].done, 0), p = h.habits.reduce((a, x) => a + x.months[m].possible, 0); if (p && d / p > bv) { bv = d / p; bi = m; } } return bi < 0 ? "–" : MONTHS[bi]; })()}</b></div>
+      <div class="stat"><span>Best month</span><b>${(() => { let bi = -1, bv = -1; for (let m = 0; m < 12; m++) { const v = meanRate(h.habits.map((x) => x.months[m].rate)); if (v !== null && v > bv) { bv = v; bi = m; } } return bi < 0 ? "–" : MONTHS[bi]; })()}</b></div>
     </div>
     <div class="year-hm" role="img" aria-label="Habits done per day in ${h.year}">${cells}</div>
     <div class="legend" style="justify-content:flex-end;margin-top:6px">Less ${HEAT.map((c) => `<i style="background:${c}"></i>`).join("")} Perfect</div>
-    <div class="table-scroll"><table class="ytable"><tr><th></th>${MONTHS.map((mo) => `<th>${mo.slice(0, 3)}</th>`).join("")}<th>Year</th><th>Best</th></tr>${rows}</table></div>`;
+    <div class="table-scroll"><table class="ytable"><tr><th></th>${MONTHS.map((mo) => `<th>${mo.slice(0, 3)}</th>`).join("")}<th>Year</th><th>Best</th></tr>${rows}</table></div>
+    <p class="hint">% of each habit's weekly target reached that month (Gym 4 days a week = 100%). Best = longest streak of the year.</p>`;
 }
 
 // ---------- Vision 2027 board ----------
