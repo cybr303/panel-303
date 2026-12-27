@@ -107,7 +107,7 @@ const LOOK: Record<string, { c: string; i: keyof typeof I }> = {
 const look = (h: Habit) => LOOK[h.prop] ?? { c: "#2f6fe4", i: "check" as const };
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const HEAT = ["#dbe6f5", "#a9c6f2", "#5b9dff", "#2f6fe4", "#87ceff"]; // last one = perfect day (sky blue)
+const HEAT = ["#dbe6f5", "#a9c6f2", "#5b9dff", "#2f6fe4", "#12264a"]; // last one = perfect day (deep navy)
 
 // ---------- photos (fetched through the Worker, only after the PIN) ----------
 const photoUrls = new Map<string, string>(); // key: id@version → blob URL
