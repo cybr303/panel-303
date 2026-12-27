@@ -1,6 +1,6 @@
 import { checkPin, issueToken, pinLocked, verifyToken } from "./auth";
 import { todayIn } from "./dates";
-import { addTop3, BadRequest, getAgenda, getGoals, getHabits, getLearning, getPhotoFile, getTop3, getVision, getGoalsByYear, closeYear, saveGoal, saveLearning, getAllPhotos, savePhoto, uploadPhoto, setGoalStatus, setHabit, setTop3Done } from "./data";
+import { addTop3, BadRequest, getAgenda, getGoals, getHabits, getLearning, getPhotoFile, getTop3, getVision, getGoalsByYear, closeYear, saveGoal, saveLearning, getAllPhotos, getBoard, getHabitHistory, savePhoto, uploadPhoto, setGoalStatus, setHabit, setTop3Done } from "./data";
 import { InvalidEdit } from "./edits";
 import { InvalidGoal } from "./goals";
 import { activeYear, InvalidClose, planClose, setActiveYear, summarizeYear } from "./years";
@@ -123,6 +123,13 @@ export default {
         }, 200, h);
       }
 
+      if (path === "/api/vision/board" && req.method === "GET") {
+        return json({ board: url.searchParams.get("name"), photos: await getBoard(n, url.searchParams.get("name") ?? "") }, 200, h);
+      }
+      if (path === "/api/habits/history" && req.method === "GET") {
+        return json(await getHabitHistory(n, url.searchParams.get("year") ?? today.slice(0, 4), today), 200, h);
+      }
+
       if (path === "/api/vision/all" && req.method === "GET") {
         return json({ photos: await getAllPhotos(n) }, 200, h);
       }
@@ -130,7 +137,7 @@ export default {
       // New Vision Board photo: raw image body, name/area in the query string.
       if (path === "/api/vision/upload" && req.method === "POST") {
         const page = await uploadPhoto(n, (req.headers.get("Content-Type") ?? "").split(";")[0], await req.arrayBuffer(), {
-          name: url.searchParams.get("name") ?? "", area: url.searchParams.get("area") ?? "",
+          name: url.searchParams.get("name") ?? "", area: url.searchParams.get("area") ?? "", board: url.searchParams.get("board") ?? "",
         });
         return json({ ok: true, id: page.id }, 200, h);
       }

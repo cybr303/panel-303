@@ -1,5 +1,5 @@
 import "./styles.css";
-import { api, fetchPhoto, getToken, LockedError, setToken, uploadPhoto, type Archive, type Goal, type Habit, type HabitStats, type LearningItem, type Photo, type PhotoRow, type Summary } from "./api";
+import { api, fetchPhoto, getToken, LockedError, setToken, uploadPhoto, type Archive, type HistoryYear, type Goal, type Habit, type HabitStats, type LearningItem, type Photo, type PhotoRow, type Summary } from "./api";
 import { WEATHER } from "./config";
 
 // Phone: 3 tabs. Desktop (≥1024px): one dashboard with a sidebar that jumps between sections.
@@ -26,7 +26,11 @@ const state = {
   locked: !getToken(),
   lockError: "",
   showArchived: false,
-  view: "dashboard" as "dashboard" | "archive",
+  view: "dashboard" as "dashboard" | "archive" | "board",
+  archiveTab: "goals" as "goals" | "habits",
+  hist: { mode: "month" as "month" | "year", year: new Date().getFullYear(), month: new Date().getMonth() },
+  board: null as Photo[] | null,
+  boardError: "",
   archive: null as Archive | null,
   archiveError: "",
 };
@@ -114,17 +118,26 @@ function photoAttrs(p: Photo | null | undefined, label = "") {
   const url = photoUrls.get(photoKey(p));
   return `class="ph${url ? "" : " loading"}" data-photo="${p.id}" data-v="${esc(p.version)}" data-l="${esc(label)}" style="background-position:${esc(p.focus)};${url ? `background-image:url(${url})` : ""}"`;
 }
+function paintPhoto(el: HTMLElement, url: string) {
+  if (el instanceof HTMLImageElement) {
+    // In the year board each photo grows in proportion to its own shape, so every column ends flush.
+    el.onload = () => { if (el.naturalWidth) el.style.flexGrow = String(el.naturalHeight / el.naturalWidth); };
+    el.src = url;
+  }
+  else el.style.backgroundImage = `url(${url})`;
+  el.classList.remove("loading");
+}
 function hydratePhotos(root: ParentNode = app) {
   root.querySelectorAll<HTMLElement>("[data-photo]").forEach((el) => {
     const key = `${el.dataset.photo}@${el.dataset.v}`;
     const ready = photoUrls.get(key);
-    if (ready) { el.style.backgroundImage = `url(${ready})`; el.classList.remove("loading"); return; }
+    if (ready) { paintPhoto(el, ready); return; }
     if (photoLoading.has(key)) return;
     photoLoading.add(key);
     fetchPhoto(el.dataset.photo!)
       .then((blob) => {
         photoUrls.set(key, URL.createObjectURL(blob));
-        document.querySelectorAll<HTMLElement>(`[data-photo="${el.dataset.photo}"]`).forEach((x) => { x.style.backgroundImage = `url(${photoUrls.get(key)})`; x.classList.remove("loading"); });
+        document.querySelectorAll<HTMLElement>(`[data-photo="${el.dataset.photo}"]`).forEach((x) => paintPhoto(x, photoUrls.get(key)!));
       })
       .catch((e) => { if (e instanceof LockedError) { state.locked = true; render(); } })
       .finally(() => photoLoading.delete(key));
@@ -215,7 +228,7 @@ function render() {
   heroHead = heroOn ? head : "";
   const body = !d
     ? `<section class="glass pad"><div class="empty">${state.loading ? "Loading your day…" : "No data yet. Tap refresh to load it."}</div></section>`
-    : state.view === "archive" ? archiveView() : wide ? dashboard(d) : view(d);
+    : state.view === "archive" ? archiveView() : state.view === "board" ? boardView() : wide ? dashboard(d) : view(d);
   const top = heroOn ? "" : head;
   app.innerHTML = wide
     ? `<div class="shell">${sidebar(d)}<main class="main">${top}${body}</main></div>`
@@ -232,6 +245,7 @@ function sidebar(d: Summary | null) {
   return `<aside class="glass side" aria-label="Sections">
     <div class="logo"><span>303</span>Life</div>
     <nav class="nav">${links.map(([id, ic, label], i) => `<a href="#${id}" data-jump="${id}"${i === 0 && state.view === "dashboard" ? ' aria-current="page"' : ""}>${svg(I[ic])}${label}</a>`).join("")}
+      <a href="#vision-2027" data-view="board"${state.view === "board" ? ' aria-current="page"' : ""}>${svg(I.star)}Vision ${BOARD}</a>
       <a href="#archive" data-view="archive"${state.view === "archive" ? ' aria-current="page"' : ""}>${svg(I.box)}Archive</a></nav>
     ${h ? `<div class="side-foot"><b>${esc(h.name)}</b><span class="num">${eur(h.current ?? 0)} saved · ${pct(h.progress ?? 0)}</span><div class="bar"><i style="width:${pct(h.progress ?? 0)}"></i></div></div>` : ""}
   </aside>`;
@@ -251,7 +265,7 @@ function view(d: Summary) {
   switch (state.tab) {
     case "today": return `<div class="stack">${visionSection(d)}${todayCard(d)}${top3Card(d)}${agendaCard(d)}${habitsToday(d)}</div>`;
     case "habits": return `<div class="stack">${habitsCard(d)}</div>`;
-    case "life": return `<div class="stack">${areasSection(d)}${goalsCard(d)}${learningCard(d)}<button type="button" class="btn ghost wide-btn" data-view="archive">${svg(I.box)} Open the archive</button></div>`;
+    case "life": return `<div class="stack">${areasSection(d)}${goalsCard(d)}${learningCard(d)}<button type="button" class="btn wide-btn" data-view="board">${svg(I.star)} Vision ${BOARD}</button><button type="button" class="btn ghost wide-btn" data-view="archive">${svg(I.box)} Open the archive</button></div>`;
   }
 }
 
@@ -499,7 +513,7 @@ function openEditor(goal: Goal | null, presetArea = "") {
 
 function closeEditor() {
   editing = null;
-  if (drawer.dataset.kind === "photos" && photosChanged) refresh();
+  if (drawer.dataset.kind === "photos" && photosChanged) { refresh(); if (state.view === "board") openBoard(); }
   photosChanged = false;
   drawer.dataset.kind = "";
   drawer.innerHTML = "";
@@ -667,7 +681,7 @@ async function openPhotos() {
       <button type="button" class="icon-btn" data-close aria-label="Close">✕</button></header>
     <div class="dr-body">
       <div class="upload">
-        <label class="fld"><span>Add photos to</span><select id="up-area">${PHOTO_AREAS.map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>
+        <label class="fld"><span>Add photos to</span><select id="up-area">${PHOTO_AREAS.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join("")}<option value="board:${BOARD}"${state.view === "board" ? " selected" : ""}>Vision ${BOARD} board</option></select></label>
         <label class="btn up-btn"><input id="up-files" type="file" accept="image/*" multiple hidden>Choose photos</label>
         <span class="hint" id="up-status">Photos are resized before uploading and stay private behind your PIN.</span>
       </div>
@@ -689,6 +703,7 @@ async function loadPhotoGrid() {
         <div ${photoAttrs(p)}></div>
         <input class="ph-name" data-k="name" value="${esc(p.name)}" maxlength="200" aria-label="Photo name">
         <div class="two">${sel("area", PHOTO_AREAS, p.area ?? "Vision", "Area")}${sel("focus", ["Center", "Top", "Bottom", "Left", "Right"], p.focus.charAt(0).toUpperCase() + p.focus.slice(1), "Show")}</div>
+        ${sel("board", ["Daily", BOARD], p.board ?? "Daily", "Board")}
         <div class="toggles"><label><input type="checkbox" data-k="inCollage"${p.inCollage ? " checked" : ""}> In collage</label><label><input type="checkbox" data-k="active"${p.active ? " checked" : ""}> Visible</label></div>
       </div>`).join("") : `<div class="empty">No photos yet. Choose some above.</div>`;
     hydratePhotos(grid);
@@ -723,15 +738,17 @@ async function shrink(file: File): Promise<Blob> {
 async function uploadFiles(input: HTMLInputElement) {
   const files = [...(input.files ?? [])];
   const status = drawer.querySelector<HTMLElement>("#up-status")!;
-  const area = drawer.querySelector<HTMLSelectElement>("#up-area")!.value;
+  const choice = drawer.querySelector<HTMLSelectElement>("#up-area")!.value;
+  const board = choice.startsWith("board:") ? choice.slice(6) : "Daily";
+  const area = board === "Daily" ? choice : "Vision";
   let ok = 0;
   for (const [i, f] of files.entries()) {
     status.textContent = `Uploading ${i + 1} of ${files.length}…`;
-    try { await uploadPhoto(await shrink(f), f.name.replace(/\.[^.]+$/, "").slice(0, 80) || "Photo", area); ok++; }
+    try { await uploadPhoto(await shrink(f), f.name.replace(/\.[^.]+$/, "").slice(0, 80) || "Photo", area, board); ok++; }
     catch (e) { toast(`${f.name}: ${(e as Error).message}`); }
   }
   input.value = "";
-  status.textContent = ok ? `${ok} photo${ok === 1 ? "" : "s"} added to ${area}.` : "Nothing was uploaded.";
+  status.textContent = ok ? `${ok} photo${ok === 1 ? "" : "s"} added to ${board === "Daily" ? area : `the ${board} board`}.` : "Nothing was uploaded.";
   if (ok) { photosChanged = true; await loadPhotoGrid(); }
 }
 
@@ -768,9 +785,11 @@ function archiveGoalRow(g: Goal, restore = false) {
 
 function archiveView() {
   const a = state.archive;
-  const head = `<section class="glass pad archive-head"><div><div class="eyebrow">Archive</div><h2>Your years</h2>
-      <p class="meta">Every closed year with its goals and how each life area went. Close the current year from Goals.</p></div>
+  const tabs = `<div class="seg arch-tabs" role="tablist">${(["goals", "habits"] as const).map((t) => `<button type="button" role="tab" data-arch-tab="${t}" aria-selected="${state.archiveTab === t}">${t === "goals" ? "Goals" : "Habits"}</button>`).join("")}</div>`;
+  const head = `<section class="glass pad archive-head"><div><div class="eyebrow">Archive</div><h2>${state.archiveTab === "goals" ? "Your years" : "Your habits over time"}</h2>
+      <p class="meta">${state.archiveTab === "goals" ? "Every closed year with its goals and how each life area went. Close the current year from Goals." : "Every habit, month by month and year by year."}</p>${tabs}</div>
     <button type="button" class="btn ghost" data-act="archive-back">← Back</button></section>`;
+  if (state.archiveTab === "habits") return `<div class="stack" id="archive">${head}${habitArchive()}</div>`;
   if (state.archiveError) return `<div class="stack">${head}<div class="err">${esc(state.archiveError)}</div></div>`;
   if (!a) return `<div class="stack">${head}<section class="glass pad"><div class="empty">Loading the archive…</div></section></div>`;
   const years = a.years.map((y) => `<section class="glass pad year-card">
@@ -783,6 +802,109 @@ function archiveView() {
       ${a.archived.map((g) => archiveGoalRow(g, true)).join("")}</section>` : "";
   const empty = !a.years.length ? `<section class="glass pad"><div class="empty">No closed years yet. At the end of ${esc(a.active)}, use “Close ${esc(a.active)}” in Goals and it will appear here.</div></section>` : "";
   return `<div class="stack" id="archive">${head}${years}${empty}${archived}</div>`;
+}
+
+// ---------- habit archive ----------
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const FIRST_YEAR = 2025;
+const histCache = new Map<number, HistoryYear | "loading" | string>();
+
+function loadHistory(year: number) {
+  if (histCache.has(year)) return;
+  histCache.set(year, "loading");
+  api.habitHistory(String(year))
+    .then((h) => histCache.set(year, h))
+    .catch((e) => { if (e instanceof LockedError) state.locked = true; histCache.set(year, (e as Error).message); })
+    .finally(() => { if (state.view === "archive" && state.archiveTab === "habits") render(); });
+}
+
+const rateTxt = (r: { rate: number | null }) => (r.rate === null ? "–" : pct(r.rate));
+
+function habitArchive() {
+  const { mode, year, month } = state.hist;
+  const now = new Date();
+  const atEnd = mode === "year" ? year >= now.getFullYear() : year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth());
+  const atStart = mode === "year" ? year <= FIRST_YEAR : year <= FIRST_YEAR && month === 0;
+  const controls = `<div class="hist-bar">
+      <div class="seg two-seg">${(["month", "year"] as const).map((m) => `<label><input type="radio" name="hist-mode" value="${m}"${mode === m ? " checked" : ""}><span>${m === "month" ? "Month" : "Year"}</span></label>`).join("")}</div>
+      <div class="hist-nav"><button type="button" class="icon-btn" data-hist="-1" aria-label="Previous"${atStart ? " disabled" : ""}>‹</button>
+        <b>${mode === "month" ? `${MONTHS[month]} ${year}` : year}</b>
+        <button type="button" class="icon-btn" data-hist="1" aria-label="Next"${atEnd ? " disabled" : ""}>›</button></div></div>`;
+  const h = histCache.get(year);
+  if (h === undefined || h === "loading") { loadHistory(year); return `<section class="glass pad">${controls}<div class="empty">Loading ${year}…</div></section>`; }
+  if (typeof h === "string") return `<section class="glass pad">${controls}<div class="err">${esc(h)}</div></section>`;
+  return `<section class="glass pad hist">${controls}${mode === "month" ? monthTable(h, month) : yearView(h)}</section>`;
+}
+
+function monthTable(h: HistoryYear, m: number) {
+  const prefix = `${h.year}-${String(m + 1).padStart(2, "0")}`;
+  const days = h.days.filter((d) => d.date.startsWith(prefix));
+  const tot = h.habits.reduce((a, x) => ({ done: a.done + x.months[m].done, possible: a.possible + x.months[m].possible }), { done: 0, possible: 0 });
+  const wd = (d: string) => (new Date(d + "T12:00:00").getDay() + 6) % 7;
+  const head = `<tr><th></th>${days.map((d) => `<th class="${wd(d.date) >= 5 ? "we" : ""}">${Number(d.date.slice(8))}</th>`).join("")}<th>%</th><th>Best</th></tr>`;
+  const rows = h.habits.map((x, i) => {
+    const lk = LOOK[x.prop] ?? { c: "#2f6fe4", i: "check" as const };
+    return `<tr style="--c:${lk.c}"><th class="hn"><span class="ico">${svg(I[lk.i])}</span>${esc(x.label)}</th>
+      ${days.map((d) => `<td><i class="${d.done === null ? "fut" : d.done[i] === "1" ? "on" : ""}" title="${d.date}"></i></td>`).join("")}
+      <td class="num">${rateTxt(x.months[m])}</td><td class="num">${x.months[m].best}</td></tr>`;
+  }).join("");
+  return `<div class="hist-sum">
+      <div class="stat"><span>Done this month</span><b class="num">${tot.possible ? pct(tot.done / tot.possible) : "–"}</b></div>
+      <div class="stat"><span>Perfect days</span><b class="num">${h.monthPerfect[m]}</b></div>
+      <div class="stat"><span>Best habit</span><b>${(() => { const b = [...h.habits].filter((x) => x.months[m].rate !== null).sort((a, c) => (c.months[m].rate ?? 0) - (a.months[m].rate ?? 0))[0]; return b ? esc(b.label) : "–"; })()}</b></div>
+    </div>
+    <div class="table-scroll"><table class="mtable">${head}${rows}</table></div>`;
+}
+
+function yearView(h: HistoryYear) {
+  const n = h.habits.length;
+  const first = h.days[0]?.date ?? `${h.year}-01-01`;
+  const lead = (new Date(first + "T12:00:00").getDay() + 6) % 7;
+  const level = (b: string | null) => (b === null ? -1 : (() => { const k = [...b].filter((c) => c === "1").length; return k === 0 ? 0 : k >= n ? 4 : Math.min(3, 1 + Math.floor((k / n) * 3)); })());
+  const cells = Array(lead).fill(`<i style="background:transparent"></i>`).concat(h.days.map((d) => { const l = level(d.done); return `<i style="background:${l < 0 ? "transparent" : HEAT[l]}" title="${d.date}"></i>`; })).join("");
+  const tot = h.habits.reduce((a, x) => ({ done: a.done + x.year.done, possible: a.possible + x.year.possible }), { done: 0, possible: 0 });
+  const tint = (r: number | null, c: string) => (r === null ? "" : `style="background:color-mix(in srgb, ${c} ${Math.round(12 + r * 70)}%, #fff);color:${r > 0.55 ? "#fff" : "inherit"}"`);
+  const rows = h.habits.map((x) => {
+    const lk = LOOK[x.prop] ?? { c: "#2f6fe4", i: "check" as const };
+    return `<tr style="--c:${lk.c}"><th class="hn"><span class="ico">${svg(I[lk.i])}</span>${esc(x.label)}</th>
+      ${x.months.map((mo) => `<td class="num cell" ${tint(mo.rate, lk.c)}>${mo.rate === null ? "" : Math.round(mo.rate * 100)}</td>`).join("")}
+      <td class="num"><b>${rateTxt(x.year)}</b></td><td class="num">${x.year.best}</td></tr>`;
+  }).join("");
+  return `<div class="hist-sum">
+      <div class="stat"><span>Done in ${h.year}</span><b class="num">${tot.possible ? pct(tot.done / tot.possible) : "–"}</b></div>
+      <div class="stat"><span>Perfect days</span><b class="num">${h.perfectDays}</b></div>
+      <div class="stat"><span>Best month</span><b>${(() => { let bi = -1, bv = -1; for (let m = 0; m < 12; m++) { const d = h.habits.reduce((a, x) => a + x.months[m].done, 0), p = h.habits.reduce((a, x) => a + x.months[m].possible, 0); if (p && d / p > bv) { bv = d / p; bi = m; } } return bi < 0 ? "–" : MONTHS[bi]; })()}</b></div>
+    </div>
+    <div class="year-hm" role="img" aria-label="Habits done per day in ${h.year}">${cells}</div>
+    <div class="legend" style="justify-content:flex-end;margin-top:6px">Less ${HEAT.map((c) => `<i style="background:${c}"></i>`).join("")} Perfect</div>
+    <div class="table-scroll"><table class="ytable"><tr><th></th>${MONTHS.map((mo) => `<th>${mo.slice(0, 3)}</th>`).join("")}<th>Year</th><th>Best</th></tr>${rows}</table></div>`;
+}
+
+// ---------- Vision 2027 board ----------
+const BOARD = "2027";
+async function openBoard() {
+  state.view = "board";
+  render();
+  scrollTo(0, 0);
+  try { state.board = (await api.board(BOARD)).photos; state.boardError = ""; }
+  catch (e) { if (e instanceof LockedError) state.locked = true; else state.boardError = (e as Error).message; }
+  if (state.view === "board") render();
+}
+
+function boardView() {
+  const bar = `<div class="board-bar"><button type="button" class="btn ghost small" data-act="archive-back">← Back</button><button type="button" class="btn ghost small" data-act="photos">Edit photos</button></div>`;
+  if (state.boardError) return `${bar}<div class="err">${esc(state.boardError)}</div>`;
+  if (!state.board) return `${bar}<section class="glass pad"><div class="empty">Loading your ${BOARD} board…</div></section>`;
+  if (!state.board.length) return `${bar}<section class="glass pad"><div class="empty">No photos on the ${BOARD} board yet. Add some with “Edit photos” and choose “Vision ${BOARD}”.</div></section>`;
+  const cols = WIDE.matches ? 4 : 2;
+  const columns: Photo[][] = Array.from({ length: cols }, () => []);
+  state.board.forEach((p, i) => columns[i % cols].push(p));
+  const perCol = Math.ceil(state.board.length / cols);
+  const img = (p: Photo) => {
+    const url = photoUrls.get(`${p.id}@${p.version}`);
+    return `<img class="ph${url ? "" : " loading"}" data-photo="${p.id}" data-v="${esc(p.version)}" alt="${esc(p.name)}"${url ? ` src="${url}"` : ""}>`;
+  };
+  return `${bar}<section class="board" id="vision-2027" aria-label="Vision ${BOARD}" style="aspect-ratio:${cols} / ${(perCol * 1.3).toFixed(2)}">${columns.map((c) => `<div class="board-col">${c.map(img).join("")}</div>`).join("")}</section>`;
 }
 
 // ---------- close the year ----------
@@ -856,7 +978,7 @@ function bindLock() {
 app.addEventListener("click", async (e) => {
   const jump = (e.target as HTMLElement).closest<HTMLElement>("[data-jump]");
   const viewLink = (e.target as HTMLElement).closest<HTMLElement>("[data-view]");
-  if (viewLink) { e.preventDefault(); return openArchive(); }
+  if (viewLink) { e.preventDefault(); return viewLink.dataset.view === "board" ? openBoard() : openArchive(); }
   if (jump) {
     e.preventDefault();
     if (state.view !== "dashboard") { state.view = "dashboard"; render(); }
@@ -868,6 +990,14 @@ app.addEventListener("click", async (e) => {
   if (!el) return;
   if (el.dataset.act === "refresh") return refresh(true);
   if (el.dataset.act === "archive-back") { state.view = "dashboard"; render(); scrollTo(0, 0); return; }
+  if (el.dataset.archTab) { state.archiveTab = el.dataset.archTab as "goals" | "habits"; render(); return; }
+  if (el.dataset.hist) {
+    const step = Number(el.dataset.hist), hs = state.hist;
+    if (hs.mode === "year") hs.year += step;
+    else { hs.month += step; if (hs.month < 0) { hs.month = 11; hs.year--; } if (hs.month > 11) { hs.month = 0; hs.year++; } }
+    render();
+    return;
+  }
   if (el.dataset.restore) {
     el.setAttribute("disabled", "");
     try { await api.saveGoal({ id: el.dataset.restore, status: "In progress" }); toast("Restored"); await refresh(); await loadArchive(); }
@@ -946,6 +1076,11 @@ app.addEventListener("click", async (e) => {
     try { await api.setGoal(el.dataset.goal, done ? "Done" : "Not started"); await refresh(); }
     catch (err) { el.setAttribute("aria-pressed", String(!done)); toast((err as Error).message); }
   }
+});
+
+app.addEventListener("change", (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.name === "hist-mode") { state.hist.mode = t.value as "month" | "year"; render(); }
 });
 
 app.addEventListener("submit", async (e) => {

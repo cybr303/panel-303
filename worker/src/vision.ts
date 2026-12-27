@@ -10,6 +10,8 @@ export interface Photo {
   focus: string;
   /** Changes when the photo row is edited; used to bust caches. */
   version: string;
+  /** "Daily" (rotating dashboard collage) or a year board such as "2027". */
+  board?: string;
 }
 
 export interface VisionToday {

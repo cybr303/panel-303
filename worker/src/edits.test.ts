@@ -30,3 +30,11 @@ describe("photo input", () => {
     expect(() => photoProperties({ focus: "Middle" })).toThrow(InvalidEdit);
   });
 });
+
+describe("photo boards", () => {
+  it("accepts Daily or a year, nothing else", () => {
+    expect(photoProperties({ board: "2027" })).toEqual({ Board: { select: { name: "2027" } } });
+    expect(photoProperties({ board: "" })).toEqual({ Board: { select: { name: "Daily" } } });
+    expect(() => photoProperties({ board: "Secret" })).toThrow(InvalidEdit);
+  });
+});

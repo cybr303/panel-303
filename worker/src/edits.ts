@@ -55,6 +55,11 @@ export function photoProperties(input: Record<string, unknown>): Record<string, 
   if (has(input, "focus")) p.Focus = { select: { name: oneOf(input.focus, FOCUS, "focus") ?? "Center" } };
   if (has(input, "inCollage")) p["In collage"] = { checkbox: input.inCollage === true };
   if (has(input, "active")) p.Active = { checkbox: input.active === true };
+  if (has(input, "board")) {
+    const b = clean(input.board, 10) || "Daily";
+    if (b !== "Daily" && !/^\d{4}$/.test(b)) throw new InvalidEdit("Unknown board");
+    p.Board = { select: { name: b } };
+  }
   return p;
 }
 

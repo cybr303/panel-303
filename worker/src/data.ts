@@ -4,6 +4,7 @@ import { Block, Notion, Page, checkbox, dateStart, fileUrl, num, relationIds, ri
 import { habitStats } from "./stats";
 import { computeStreak, StreakResult } from "./streaks";
 import { pickToday, type Photo } from "./vision";
+import { habitHistory } from "./history";
 import { goalProperties, type GoalInput } from "./goals";
 import { learningProperties, photoProperties, UPLOAD_MAX_BYTES, UPLOAD_TYPES, InvalidEdit } from "./edits";
 
@@ -347,6 +348,7 @@ function toPhoto(r: Page): Photo {
     order: num(p.Order) ?? 99,
     focus: (select(p.Focus) ?? "Center").toLowerCase(),
     version: r.last_edited_time ?? "",
+    board: select(p.Board) ?? "Daily",
   };
 }
 
@@ -371,7 +373,7 @@ export async function getVision(n: Notion, today: string) {
       return hasPhotoCache.get(key)!;
     }),
   );
-  const photos = rows.filter((_, i) => withPhoto[i]).map(toPhoto);
+  const photos = rows.filter((_, i) => withPhoto[i]).map(toPhoto).filter((p) => p.board === "Daily");
   return { ...pickToday(photos, AREAS, today, COLLAGE_SIZE), total: photos.length };
 }
 
@@ -429,6 +431,31 @@ export async function saveLearning(n: Notion, body: Record<string, unknown>) {
 export interface PhotoRow { id: string; name: string; area: string | null; focus: string; inCollage: boolean; active: boolean; order: number; version: string }
 
 /** Every Vision Board row, hidden ones included, for the photo manager. */
+/** The photos of one year board (e.g. Vision 2027), in their order. */
+export async function getBoard(n: Notion, board: string) {
+  if (!/^\d{4}$/.test(board)) throw new BadRequest("Unknown board");
+  const rows = await n.query(DS.vision, {
+    filter: { and: [{ property: "Active", checkbox: { equals: true } }, { property: "Board", select: { equals: board } }] },
+    sorts: [{ property: "Order", direction: "ascending" }],
+  });
+  return rows.map(toPhoto);
+}
+
+// ---------- Habit history ----------
+export async function getHabitHistory(n: Notion, year: string, today: string) {
+  if (!/^\d{4}$/.test(year) || year > today.slice(0, 4)) throw new BadRequest("Unknown year");
+  const rows = await n.query(DS.habits, {
+    filter: { and: [{ property: "Date", date: { on_or_after: `${year}-01-01` } }, { property: "Date", date: { on_or_before: `${year}-12-31` } }] },
+  });
+  const checked = new Map(HABITS.map((h) => [h.prop, new Set<string>()]));
+  for (const r of rows) {
+    const d = dateStart(r.properties.Date)?.slice(0, 10);
+    if (!d) continue;
+    for (const h of HABITS) if (checkbox(r.properties[h.prop])) checked.get(h.prop)!.add(d);
+  }
+  return habitHistory(year, today, HABITS, checked);
+}
+
 export async function getAllPhotos(n: Notion): Promise<PhotoRow[]> {
   const rows = await n.query(DS.vision, { sorts: [{ property: "Order", direction: "ascending" }] });
   return rows.map((r) => ({ ...toPhoto(r), active: checkbox(r.properties.Active) }));
@@ -444,7 +471,8 @@ export async function savePhoto(n: Notion, body: Record<string, unknown>) {
 export async function uploadPhoto(n: Notion, contentType: string, data: ArrayBuffer, meta: Record<string, unknown>) {
   if (!UPLOAD_TYPES.includes(contentType)) throw new InvalidEdit("Only JPEG, PNG or WebP photos");
   if (data.byteLength === 0 || data.byteLength > UPLOAD_MAX_BYTES) throw new InvalidEdit("The photo is too large (5 MB max)");
-  const props = photoProperties({ name: meta.name || "Photo", area: meta.area || "Vision", focus: meta.focus || "Center", inCollage: true, active: true });
+  const board = meta.board === "2027" || /^\d{4}$/.test(String(meta.board ?? "")) ? String(meta.board) : "Daily";
+  const props = photoProperties({ name: meta.name || "Photo", area: meta.area || "Vision", focus: meta.focus || "Center", inCollage: board === "Daily", active: true, board });
   const ext = contentType.split("/")[1].replace("jpeg", "jpg");
   const fileId = await n.uploadFile(`vision.${ext}`, contentType, data);
   const rows = await n.query(DS.vision);
