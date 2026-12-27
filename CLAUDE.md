@@ -144,4 +144,4 @@ La agenda del día se lee de Notion, que es la fuente principal de todo. La auto
 - [x] Editores de objetivos, Learning y fotos publicados
 - [x] Archivo y cierre de año publicados
 - [x] Hero inmersivo y áreas en póster publicados
-- [ ] Publicar fotos más grandes, archivo de hábitos y Vision 2027 (rama `habits-archive-2027`)
+- [x] Fotos más grandes, archivo de hábitos y Vision 2027 publicados
